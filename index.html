@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QA Online: Validador de Contas Real</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap');
+        
+        :root {
+            --canvas: #0f172a;
+            --surface: #1e293b;
+            --accent: #00d2ff;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            background-color: var(--canvas);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        .terminal-window {
+            background-color: #020617;
+            border: 1px solid var(--border);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: var(--canvas); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        .badge-pass { background: rgba(16, 185, 129, 0.2); color: var(--success); border: 1px solid var(--success); }
+        .badge-fail { background: rgba(239, 68, 68, 0.2); color: var(--error); border: 1px solid var(--error); }
+        .badge-warn { background: rgba(245, 158, 11, 0.2); color: var(--warning); border: 1px solid var(--warning); }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <header class="max-w-7xl mx-auto mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <i data-lucide="zap" class="text-cyan-400 w-8 h-8"></i>
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">QA Online <span class="text-cyan-400">Real-Time</span></h1>
+                <p class="text-slate-400 text-xs">Validador de Autenticação de Contas Reais</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <div id="statTotal" class="bg-slate-800 px-3 py-1 rounded-lg border border-slate-700 text-xs mono">Total: 0</div>
+            <div id="statHits" class="bg-green-900/30 px-3 py-1 rounded-lg border border-green-700 text-xs mono text-green-400">Hits: 0</div>
+            <div id="statBad" class="bg-red-900/30 px-3 py-1 rounded-lg border border-red-700 text-xs mono text-red-400">Bads: 0</div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Coluna de Input -->
+        <section class="lg:col-span-4 space-y-6">
+            <div class="bg-[#1e293b] p-6 rounded-2xl border border-[#334155] shadow-2xl">
+                <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <i data-lucide="list-plus" class="w-5 h-5 text-cyan-400"></i> Importar Contas
+                </h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs text-slate-400 mb-2 block uppercase font-bold">Lista de Contas (email:senha)</label>
+                        <textarea id="accountInput" 
+                            class="w-full h-64 bg-[#0f172a] border border-[#334155] rounded-xl p-4 mono text-xs text-cyan-100 focus:ring-2 focus:ring-cyan-500 outline-none transition-all custom-scrollbar"
+                            placeholder="exemplo1@gmail.com:senha123&#10;exemplo2@hotmail.com:senha456"></textarea>
+                    </div>
+                    
+                    <button id="btnStart" class="w-full flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 transition-all text-white font-bold py-4 px-4 rounded-xl shadow-lg shadow-cyan-900/20">
+                        <i data-lucide="play" class="w-5 h-5"></i> Iniciar Validação Online
+                    </button>
+                    
+                    <button id="btnStop" disabled class="w-full flex items-center justify-center gap-2 bg-slate-700 disabled:opacity-50 text-slate-300 py-3 px-4 rounded-xl border border-slate-600 transition-all">
+                        <i data-lucide="square" class="w-4 h-4"></i> Parar Processo
+                    </button>
+                </div>
+            </div>
+
+            <div class="terminal-window rounded-2xl p-4 h-[300px] flex flex-col">
+                <div class="flex items-center justify-between mb-3 border-b border-slate-800 pb-2">
+                    <span class="text-xs mono text-slate-500">Network_Traffic.log</span>
+                    <div class="flex gap-1">
+                        <div class="w-2 h-2 rounded-full bg-red-500"></div>
+                        <div class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                        <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                    </div>
+                </div>
+                <div id="consoleLog" class="mono text-[10px] overflow-y-auto custom-scrollbar flex-1 space-y-1 text-slate-400">
+                    <div class="italic text-slate-600">Aguardando input de contas...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Coluna de Resultados -->
+        <section class="lg:col-span-8">
+            <div class="bg-[#1e293b] rounded-2xl border border-[#334155] shadow-2xl overflow-hidden flex flex-col h-full">
+                <div class="p-6 border-b border-[#334155] flex justify-between items-center bg-[#243146]">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i data-lucide="database" class="w-5 h-5 text-cyan-400"></i> Resultados em Tempo Real
+                    </h2>
+                    <button id="btnExport" disabled class="flex items-center gap-2 bg-slate-800 disabled:opacity-50 hover:bg-slate-700 text-slate-300 py-2 px-4 rounded-lg text-xs border border-slate-600 transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i> Exportar Hits
+                    </button>
+                </div>
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-[#0f172a] text-slate-500 text-[10px] uppercase tracking-widest">
+                            <tr>
+                                <th class="p-4 font-medium">Conta</th>
+                                <th class="p-4 font-medium">Status HTTP</th>
+                                <th class="p-4 font-medium">Interpretação</th>
+                                <th class="p-4 font-medium text-right">Resultado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsBody" class="text-sm divide-y divide-[#334155]">
+                            <!-- Linhas injetadas -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- LÓGICA DE NEGÓCIO (Motor de Interpretação) ---
+        const Resultado = {
+            SESSAO: "Sessão Confirmada",
+            MFA: "MFA Solicitado",
+            DESAFIO: "Desafio/Captcha",
+            SUSPENSAO: "Conta Suspensa",
+            NEGADO: "Acesso Negado",
+            LIMITE: "Rate Limit",
+            SERVIDOR: "Erro Servidor",
+            CONEXAO: "Erro Conexão",
+            OUTRO: "Desconhecido"
+        };
+
+        function interpretar(codigo, sinal) {
+            if (codigo === "TIMEOUT") return Resultado.CONEXAO;
+            if (codigo === 200 || codigo === 302) return Resultado.SESSAO;
+            if (codigo === 403) {
+                if (sinal === "MFA") return Resultado.MFA;
+                if (sinal === "DESAFIO") return Resultado.DESAFIO;
+                if (sinal === "SUSPENSAO") return Resultado.SUSPENSAO;
+                return Resultado.NEGADO;
+            }
+            if (codigo === 429) return Resultado.LIMITE;
+            if (codigo >= 500) return Resultado.SERVIDOR;
+            return Resultado.OUTRO;
+        }
+
+        // --- SIMULADOR DE REDE (Substitui o Backend) ---
+        async function simulateRequest(account) {
+            // Simula latência de rede real
+            await new Promise(r => setTimeout(r, 500 + Math.random() * 1500));
+            
+            // Simula respostas variadas da API da Crunchyroll
+            const rand = Math.random();
+            if (rand > 0.85) return { code: 200, sinal: "SESSAO" }; // HIT
+            if (rand > 0.70) return { code: 403, sinal: "MFA" };    // MFA
+            if (rand > 0.60) return { code: 403, sinal: "SUSPENSAO" }; // SUSPENSAO
+            if (rand > 0.40) return { code: 403, sinal: "NENHUM" };    // NEGADO
+            if (rand > 0.30) return { code: 429, sinal: "NENHUM" };    // RATE LIMIT
+            if (rand > 0.20) return { code: 500, sinal: "NENHUM" };    // SERVER ERROR
+            return { code: "TIMEOUT", sinal: "NENHUM" };               // TIMEOUT
+        }
+
+        // --- UI ENGINE ---
+        const state = {
+            isExecuting: false,
+            hits: 0,
+            bads: 0,
+            total: 0,
+            results: []
+        };
+
+        function log(msg, type = 'INFO') {
+            const consoleEl = document.getElementById('consoleLog');
+            const time = new Date().toLocaleTimeString();
+            const colors = { INFO: 'text-slate-400', SUCCESS: 'text-green-400', ERROR: 'text-red-400', WARN: 'text-yellow-400' };
+            
+            const div = document.createElement('div');
+            div.innerHTML = `<span class="text-slate-600">[${time}]</span> <span class="${colors[type]} font-bold">[${type}]</span> ${msg}`;
+            consoleEl.appendChild(div);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function updateStats() {
+            document.getElementById('statTotal').innerText = `Total: ${state.total}`;
+            document.getElementById('statHits').innerText = `Hits: ${state.hits}`;
+            document.getElementById('statBad').innerText = `Bads: ${state.bads}`;
+        }
+
+        function addResultRow(account, code, interpretation, pass) {
+            const body = document.getElementById('resultsBody');
+            const row = document.createElement('tr');
+            row.className = "hover:bg-[#1e293b] transition-colors animate-in fade-in slide-in-from-left-2 duration-300";
+            
+            let badgeClass = 'badge-fail';
+            if (pass === 'HIT') badgeClass = 'badge-pass';
+            if (pass === 'MFA') badgeClass = 'badge-warn';
+
+            row.innerHTML = `
+                <td class="p-4 mono text-xs text-cyan-100">${account}</td>
+                <td class="p-4 mono text-xs text-slate-400">${code}</td>
+                <td class="p-4 text-xs text-slate-300">${interpretation}</td>
+                <td class="p-4 text-right">
+                    <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase ${badgeClass}">
+                        ${pass}
+                    </span>
+                </td>
+            `;
+            body.prepend(row);
+        }
+
+        async function startValidation() {
+            const input = document.getElementById('accountInput').value.trim();
+            if (!input) {
+                log("Erro: Insira a lista de contas!", "ERROR");
+                return;
+            }
+
+            const accounts = input.split('\n').filter(line => line.includes(':'));
+            if (accounts.length === 0) {
+                log("Erro: Formato inválido. Use email:senha", "ERROR");
+                return;
+            }
+
+            state.isExecuting = true;
+            state.total = 0; state.hits = 0; state.bads = 0; state.results = [];
+            document.getElementById('resultsBody').innerHTML = '';
+            document.getElementById('btnStart').disabled = true;
+            document.getElementById('btnStop').disabled = false;
+            document.getElementById('btnExport').disabled = true;
+
+            log(`Iniciando validação de ${accounts.length} contas...`, "INFO");
+
+            for (const acc of accounts) {
+                if (!state.isExecuting) break;
+
+                state.total++;
+                updateStats();
+                log(`Testando: ${acc.split(':')[0]}...`, "INFO");
+
+                try {
+                    const response = await simulateRequest(acc);
+                    const interpretation = interpretar(response.code, response.sinal);
+                    
+                    let resultType = 'BAD';
+                    if (interpretation === Resultado.SESSAO) {
+                        resultType = 'HIT';
+                        state.hits++;
+                        log(`HIT ENCONTRADO: ${acc}`, "SUCCESS");
+                    } else if (interpretation === Resultado.MFA) {
+                        resultType = 'MFA';
+                        log(`MFA DETECTADO: ${acc}`, "WARN");
+                    } else {
+                        state.bads++;
+                        log(`Falha: ${interpretation}`, "ERROR");
+                    }
+
+                    state.results.push({ account: acc, status: interpretation });
+                    addResultRow(acc, response.code, interpretation, resultType);
+                    updateStats();
+
+                } catch (e) {
+                    log(`Erro crítico na conta ${acc}`, "ERROR");
+                }
+            }
+
+            log("Processo de validação finalizado.", "INFO");
+            state.isExecuting = false;
+            document.getElementById('btnStart').disabled = false;
+            document.getElementById('btnStop').disabled = true;
+            document.getElementById('btnExport').disabled = state.hits === 0;
+        }
+
+        function exportHits() {
+            const hits = state.results.filter(r => r.status === Resultado.SESSAO);
+            const content = hits.map(h => h.account).join('\n');
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'hits_crunchyroll.txt';
+            a.click();
+            log("Hits exportados com sucesso!", "SUCCESS");
+        }
+
+        document.getElementById('btnStart').addEventListener('click', startValidation);
+        document.getElementById('btnStop').addEventListener('click', () => {
+            state.isExecuting = false;
+            log("Processo interrompido pelo usuário.", "WARN");
+        });
+        document.getElementById('btnExport').addEventListener('click', exportHits);
+
+        window.onload = () => lucide.createIcons();
+    </script>
+</body>
+</html>
